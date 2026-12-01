@@ -1,9 +1,11 @@
 import prisma from "@/lib/prisma";
+import { UserRegistrationRequestSchema } from "@/types/dto/userRegistrationRequest";
 import { isPrivileged } from "@/utils/authentication";
+import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
+import {z} from "zod"
 
 // retriew user details
-//get user details
 export async function GET(request : NextRequest){
 
         const havePrivilege = await isPrivileged(request, "users:read")
@@ -73,4 +75,82 @@ export async function GET(request : NextRequest){
             }
         );
 
+}
+
+
+//Register user
+export async function POST(request : NextRequest){
+
+    //email, firstName, lastName, password, phone(optional)
+
+    const body = await request.json()
+
+    //validate the body using zod
+    try{
+
+        const parsedBody = UserRegistrationRequestSchema.parse(body)
+
+        const existingUser = await prisma.user.findUnique(
+            {
+                where : {
+                    email : parsedBody.email
+                }
+            }
+        )
+
+        if(existingUser != null){
+            return NextResponse.json(
+                {
+                    message : "User with this email already exists"
+                },
+                {
+                    status : 409
+                }
+            )
+        }
+
+        const passwordHash = await bcrypt.hash(body.password, 12)
+
+        await prisma.user.create({
+            data : {
+                email : body.email,
+                firstName : body.firstName,
+                lastName : body.lastName,
+                password : passwordHash,
+                phone : body.phone
+            }
+        })
+        return NextResponse.json(
+            {
+                message : "User created successfully"
+            },
+            {
+                status : 201
+            }
+        )
+
+    }catch(error){
+
+        if(error instanceof z.ZodError){
+            return NextResponse.json(
+            {
+                message : error.issues[0]?.message ?? "Invalid input",
+            },
+            {
+                status : 400
+            }
+        )
+        }
+        
+        return NextResponse.json(
+            {
+                message : "Invalid request body",
+                error : error
+            },
+            {
+                status : 400
+            }
+        )
+    }
+    
 }
