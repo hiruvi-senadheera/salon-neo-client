@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import getPaginationInfo from "@/utils/pageInfoRetrieval";
 import z from "zod";
 import { isPrivileged } from "@/utils/authentication";
-import ProductAddRequestSchema from "@/types/dto/productAddRequest";
+import ProductAddRequestSchema, { MediaArraySchema } from "@/types/dto/productAddRequest";
+import ProductUpdateRequestSchema from "@/types/dto/productUpdateRequest";
+import { ProductStatus } from "@/app/generated/prisma/enums";
 
 
 // retriew product details
@@ -143,3 +145,142 @@ export async function POST(request : NextRequest) {
     
 }
 
+// edit products
+export async function PUT(request : NextRequest) {
+
+    const havePrivilege = await isPrivileged(request, "products:edit")
+
+    if(!havePrivilege){
+        return NextResponse.json(
+            {
+                message : "You don't have the privilege to edit products"
+            },
+            {
+                status : 403
+            }
+        )
+
+    }
+
+        
+    const id = request.nextUrl.searchParams.get("id")
+
+    if(id == null){
+        return NextResponse.json(
+            {
+                message : "Product id is required"
+            },
+            {
+                status : 400
+            }
+        )
+    }
+
+    try{
+
+        const body = await request.json()
+
+        const parsedBody = ProductUpdateRequestSchema.parse(body)
+
+        const existingProduct = await prisma.product.findUnique({
+            where : {
+                id : id
+            }
+        })   
+        if(existingProduct == null){
+            return NextResponse.json(
+                {
+                    message : "Product not found"
+                },
+                {
+                    status : 404
+                }
+            )
+        }  
+        
+        if(existingProduct.status == ProductStatus.DELETED){
+            return NextResponse.json(
+                {
+                    message : "Product not found"
+                },
+                {
+                    status : 404
+                }
+            )
+        }  
+        
+        await prisma.product.update({
+            where : {
+                id : id
+            },
+            data : {
+                sku : parsedBody.sku || existingProduct.sku,
+                name : parsedBody.name || existingProduct.name,
+                altNames : parsedBody.altNames || existingProduct.altNames,
+                description : parsedBody.description || existingProduct.description,
+                stock : parsedBody.stock || existingProduct.stock,
+                status : parsedBody.status || existingProduct.status,
+                price : parsedBody.price || existingProduct.price,
+                compareAt : parsedBody.compareAt || existingProduct.compareAt,
+                brand : parsedBody.brand || existingProduct.brand,
+                model : parsedBody.model || existingProduct.model
+            }
+        })
+
+        if(parsedBody.media !=null && parsedBody.media.length > 0){
+
+            const parsedMediaArray = MediaArraySchema.parse(parsedBody.media)
+
+            await prisma.media.deleteMany({
+                where : {
+                    productId : id
+                }
+            })
+            await prisma.product.update({
+                where : {
+                    id : id
+                },
+                data : {
+                    media : {
+                        create : parsedMediaArray
+                    }
+                }
+            })
+        }
+
+
+        return NextResponse.json(
+                {
+                    message : "Product updated successfully"
+                },
+                {
+                    status : 200
+                }
+            )
+    
+
+    }catch(error){
+
+        if(error instanceof z.ZodError){
+            return NextResponse.json(
+                {
+                    message : error.issues[0]?.message ?? "Invalid input",
+                },
+                {
+                    status : 400
+                }
+            )
+            }
+                    
+            return NextResponse.json(
+                {
+                    message : "Internal server error",
+                    error : error
+                },
+                {
+                    status : 500
+                }
+            )
+    }    
+    
+}
