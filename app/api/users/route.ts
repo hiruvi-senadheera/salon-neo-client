@@ -3,6 +3,7 @@ import { UserRegistrationRequestSchema } from "@/types/dto/userRegistrationReque
 import { UserSelfUpdateRequestSchema } from "@/types/dto/userSelfUpdateRequest";
 import { UserUpdateByAdminRequestSchema } from "@/types/dto/userUpdatedByAdminRequest";
 import { getUser, isPrivileged } from "@/utils/authentication";
+import getPaginationInfo from "@/utils/pageInfoRetrieval";
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import {z} from "zod"
@@ -24,14 +25,11 @@ export async function GET(request : NextRequest){
         }
 
         // page numbers and sizees
-        const pageNumberInString = request.nextUrl.searchParams.get("pageNumber")||"1"
-        const pageSizeInString = request.nextUrl.searchParams.get("pageSize")||"10"
-        const pageNumber = parseInt(pageNumberInString)
-        const pageSize = parseInt(pageSizeInString)
+        const paginationParameters = getPaginationInfo(request)
         const userCount = await prisma.user.count()
 
-        const totalPages = Math.ceil(userCount/pageSize)
-        if(pageNumber > totalPages){
+        const totalPages = Math.ceil(userCount/paginationParameters.pageSize)
+        if(paginationParameters.pageNumber > totalPages){
             return NextResponse.json(
                 {
                     message : "Page number exceeds total pages",
@@ -44,8 +42,8 @@ export async function GET(request : NextRequest){
         }
 
         const users = await prisma.user.findMany({
-            skip : (pageNumber - 1) * pageSize,
-            take : pageSize,
+            skip : (paginationParameters.pageNumber - 1) * paginationParameters.pageSize,
+            take : paginationParameters.pageSize,
             select : {
                 id : true,
                 email : true,
@@ -66,8 +64,8 @@ export async function GET(request : NextRequest){
                 message: "Users fetched successfully",
                 users: users,
                 pagination : {
-                    pageNumber : pageNumber,
-                    pageSize : pageSize,
+                    pageNumber : paginationParameters.pageNumber,
+                    pageSize : paginationParameters.pageSize,
                     totalPages : totalPages,
                     totalCount : userCount
                 }
@@ -78,6 +76,7 @@ export async function GET(request : NextRequest){
         );
 
 }
+
 
 
 //Register user
