@@ -7,24 +7,45 @@ export async function POST(request : NextRequest){
 
     const body = await request.json()
 
-    if(body.email == null){
+    // if(body.email == null){
+    //     return NextResponse.json(
+    //         {
+    //             message : "Email is required"
+    //         },
+    //         {
+    //             status : 400
+    //         }
+    //     )
+    // }
+
+    // if(body.password == null){
+    //     return NextResponse.json(
+    //         {
+    //             message : "Password is required"
+    //         },
+    //         {
+    //             status : 400
+    //         }
+    //     )
+    // }
+    if(!body.email || !body.email.trim()){
         return NextResponse.json(
             {
-                message : "Email is required"
+                message: "Email is required"
             },
             {
-                status : 400
+                status: 400
             }
         )
     }
 
-    if(body.password == null){
+    if(!body.password || !body.password.trim()){
         return NextResponse.json(
             {
-                message : "Password is required"
+                message: "Password is required"
             },
             {
-                status : 400
+                status: 400
             }
         )
     }
