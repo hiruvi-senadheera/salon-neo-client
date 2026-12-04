@@ -28,7 +28,26 @@ model User {
   lastLogin DateTime?
   privileges String[] @default([])  //["CREATE_PRODUCT","UPDATE_PRODUCT","DELETE_PRODUCT"]
   profileImage String @default("/images/default-profile.png")
+  orders Order[]
 
+  paymentsMade Payment[] @relation("PaymentPaidBy")
+
+  paymentsReviewed Payment[] @relation("PaymentReviewedBy")
+
+  appointmentsPlaced Appointment[] @relation("AppointmentPlaceBy")
+
+  appointmentsAssigned Appointment[] @relation("AppointmentAssignedTo")
+
+
+  appointmentDone Appointment[] @relation("AppointmentDoneBy")
+
+  approvedLeaves Leave[] @relation("LeaveApprovedBy")
+
+  leaves Leave[] @relation("LeaveUser")
+
+  emailOTPs emailOTP[]
+
+  cart Cart?
 } //gender, emailVerified, phoneVerified
 
 
@@ -53,6 +72,8 @@ model Product {
   model String?
   media Media[]
 
+
+  orderItems OrderItem[]
 }
 
 
@@ -67,7 +88,268 @@ model Media {
   id String @id @default(uuid())
   url String
   type MediaTtype
-  productId String
-  product Product @relation(fields: [productId], references: [id])
+  productId String?
+  product Product? @relation(fields: [productId], references: [id])
+  serviceId String?
+  service Service? @relation(fields: [serviceId], references: [id])
+  varientId String?
+  varients Varient? @relation(fields: [varientId], references: [id])
+}
 
+
+
+//Create model for Order
+enum OrderDeliveryStatus {
+  PENDING
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+model Order{
+  id Int @id @default(autoincrement())
+  date DateTime @default(now())
+  diliveredStatus OrderDeliveryStatus @default(PENDING)
+  placeByUserId String
+  placeBy User @relation(fields: [placeByUserId], references: [id])
+
+  payment Payment?
+
+  totalAmount Decimal
+
+  orderItems OrderItem[]
+  notes String?
+
+  orderTotalAdjustments OrderTotalAdjustment[]
+}
+
+
+//Create model for orderItems
+model OrderItem{
+  id String @id @default(uuid())
+  orderId Int
+  productId String
+  name String
+  price Decimal
+  comparedAt Decimal?
+  quantity Int
+
+  order Order @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+
+
+//Create model priceAdjustment
+model OrderTotalAdjustment{
+  id String @id @default(uuid())
+  orderId Int
+  description String
+  amount Decimal
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+
+//Create model for payment
+enum PaymentStatus{
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+enum PaymentMethod{
+  CARD
+  BANK_TRANSFER
+  CASH_ON_DELIVERY
+  CASH
+}
+model Payment{
+  id String @id @default(uuid())
+  number Int @unique @default(autoincrement())
+  amount Decimal
+  status PaymentStatus @default(PENDING)
+  paidByUserId String?
+  reviewByUserid String?
+  method PaymentMethod @default(CARD)
+  fee Decimal @default(0.00)
+  createdAt DateTime @default(now())
+  receivedAt DateTime?
+  reference String? @unique @default(uuid())
+  orderId Int? @unique
+  order Order? @relation(fields: [orderId], references: [id])
+
+  paidBy User? @relation("PaymentPaidBy", fields: [paidByUserId], references: [id])
+  reviewedBy User? @relation("PaymentReviewedBy", fields: [reviewByUserid], references: [id])
+  
+  appointmentId Int? @unique
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+}
+
+
+//Create model for services
+enum ServiceCategory{
+  HAIR
+  NAILS
+  SKIN
+  MASSAGE
+  MALE
+  FEMALE
+  WEDDING
+}
+
+enum ServiceStatus{
+  ACTIVE
+  INACTIVE
+  DISCONTINUED
+}
+
+model Service{
+  id String @id @default(uuid())
+  name String
+  description String
+  price Decimal
+  estimatedTimeInMinutes Int
+  categories ServiceCategory[]
+  status ServiceStatus @default(ACTIVE)
+  priorConsultationRequired Boolean @default(false)
+
+  varients Varient[]
+  media Media[]
+}
+
+
+// Create model for variants
+model Varient{
+  id String @id @default(uuid())
+  name String
+  media Media[]
+  price Decimal
+  priorConsultationRequired Boolean @default(false)
+  serviceId String
+  service Service @relation(fields: [serviceId], references: [id])
+}
+
+
+// Create model for appointment
+enum AppointmentStatus{
+  PENDING
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+model Appointment{
+  id Int @id @default(autoincrement())
+  placedOn DateTime @default(now())
+  paymentId String? @unique
+  placeByUserId String
+  assignedToUserId String
+  doneByUserId String?
+
+  startTime DateTime
+  endTime DateTime
+
+  totalAmount Decimal
+  notes String?
+  status AppointmentStatus @default(PENDING)
+
+  payment Payment? 
+
+  appointmentTotalAdjestments AppointmentTotalAdjestment[]
+
+  placeBy User @relation("AppointmentPlaceBy", fields: [placeByUserId], references: [id])
+  assignedTo User @relation("AppointmentAssignedTo", fields: [assignedToUserId], references: [id])
+  doneBy User? @relation("AppointmentDoneBy", fields: [doneByUserId], references: [id])
+
+  appointmentServices AppointmentService[]
+}
+
+model AppointmentTotalAdjestment {
+  id String @id @default(uuid())
+  appointmentId Int
+  description String
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+}
+
+model AppointmentService{
+  id String @id @default(uuid())
+  appointmentId Int
+  serviceId String
+  price Decimal
+  name String
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+}
+
+
+// Create model for leave  
+enum LeaveStatus{
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+model Leave{
+  id String @id @default(uuid())
+  userId String
+  approvedId String?
+  startDate DateTime
+  endDate DateTime
+  reason String
+  leaveStatus LeaveStatus @default(PENDING)
+
+  approver User? @relation("LeaveApprovedBy", fields: [approvedId], references: [id])
+  user User @relation("LeaveUser", fields: [userId], references: [id]) 
+}
+
+
+
+model Holiday{
+  id String @id @default(uuid())
+  name String
+  date DateTime
+}
+
+
+// Create model for OTP
+enum OTPType{
+  FORGET_PASSWORD
+  EMAIL_VERIFICATION
+  ORDER_CONFIRMATION
+}
+model emailOTP{
+  id String @id @default(uuid())
+  email String
+  otp String
+  expiresAt DateTime
+  type OTPType
+  isUsed Boolean @default(false)
+  userId String
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+
+
+//Create model for Cart
+model Cart{
+  id String @id @default(uuid())
+  userId String? @unique
+  user User? @relation(fields: [userId], references: [id])
+  notes String?
+  lastUpdated DateTime @updatedAt
+  cartItems CartItem[]
+}
+
+
+//Create model for orderItems
+model CartItem{
+  id String @id @default(uuid())
+  cartId String
+  productId String
+  name String
+  price Decimal
+  comparedAt Decimal?
+  quantity Int
+
+  cart Cart @relation(fields: [cartId], references: [id])
 }
