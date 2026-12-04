@@ -40,7 +40,7 @@ enum ProductStatus {
 }
 model Product {
 
-  id String @id @default(ulid())
+  id String @id @default(uuid())
   sku String @unique
   name String
   altNames String[] @default([])

@@ -13,6 +13,12 @@ export async function GET(request : NextRequest) {
 
     const params = getPaginationInfo(request)
 
+    // if(params.pageSize > 100){
+    //     return NextResponse.json({
+    //         message : "Page size cannot be greater than 100"
+    //     }, {status:400})
+    // }
+
     const havePrivilege = await isPrivileged(request, "products:read")
 
     if(havePrivilege){
